@@ -5,7 +5,7 @@ resource "aws_db_subnet_group" "main" {
   tags = { Name = "${var.project}-db" }
 }
 
-# The database accepts PostgreSQL connections from inside the VPC only.
+# The database accepts PostgreSQL connections from the loader only.
 resource "aws_security_group" "db" {
   name        = "${var.project}-db"
   description = "PostgreSQL from inside the VPC only"
@@ -14,13 +14,15 @@ resource "aws_security_group" "db" {
   tags = { Name = "${var.project}-db" }
 }
 
-resource "aws_vpc_security_group_ingress_rule" "db_from_vpc" {
-  security_group_id = aws_security_group.db.id
-  description       = "PostgreSQL from the VPC"
-  cidr_ipv4         = var.vpc_cidr
-  ip_protocol       = "tcp"
-  from_port         = 5432
-  to_port           = 5432
+# Only the loader's security group may connect, so MapServer, the GDAL service
+# and anything else placed in the VPC later cannot reach the database.
+resource "aws_vpc_security_group_ingress_rule" "db_from_geoloader" {
+  security_group_id            = aws_security_group.db.id
+  description                  = "PostgreSQL from the GeoJSON loader"
+  referenced_security_group_id = aws_security_group.geoloader.id
+  ip_protocol                  = "tcp"
+  from_port                    = 5432
+  to_port                      = 5432
 }
 
 resource "aws_db_instance" "main" {
